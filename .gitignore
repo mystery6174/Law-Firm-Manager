@@ -1,0 +1,10 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.env
+.idea/
+node_modules/
+mobile/node_modules/
+backend/reminders_sent.log
+backend/uploads/

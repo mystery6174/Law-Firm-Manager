@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">LexManager</string>
+    <string name="title_activity_main">LexManager</string>
+    <string name="package_name">com.lawfirm.manager</string>
+    <string name="custom_url_scheme">com.lawfirm.manager</string>
+</resources>

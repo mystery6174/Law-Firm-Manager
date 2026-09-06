@@ -1,0 +1,10 @@
+# Ignore local email config
+backend/email_config.json
+
+# Ignore sent logs outbox
+backend/reminders_sent.log
+
+# Ignore python virtual environments and cache
+__pycache__/
+.venv/
+venv/
