@@ -95,7 +95,7 @@ app.controller('MainController', function ($scope, $http, $sce, $timeout) {
     }
 
     // Optional: set your deployed Render/Koyeb backend URL here so GitHub Pages connects automatically
-    const DEFAULT_CLOUD_API_URL = '';
+    const DEFAULT_CLOUD_API_URL = 'https://law-firm-manager.onrender.com';
 
     function getApiBaseUrl() {
         const urlParams = new URLSearchParams(window.location.search);
