@@ -1,17 +1,26 @@
 import psycopg2
-from flask import Flask, jsonify, request, g, send_from_directory
+from flask import Flask, jsonify, request, g, send_from_directory, Response
 from flask_cors import CORS
 import jwt
 import datetime
 from functools import wraps
 from werkzeug.security import generate_password_hash, check_password_hash
 import os
+import sys
 from werkzeug.utils import secure_filename
+
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from storage_helper import (
+    is_cloud_storage_enabled,
+    save_uploaded_file,
+    fetch_cloud_file,
+    delete_stored_file,
+)
 
 FRONTEND_FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'frontend')
 app = Flask(__name__, static_folder=FRONTEND_FOLDER, static_url_path='')
-CORS(app)
-app.config['SECRET_KEY'] = 'super-secret-law-firm-key-32-bytes-long-for-jwt-security'
+CORS(app, resources={r"/*": {"origins": "*"}}, allow_headers="*")
+app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'super-secret-law-firm-key-32-bytes-long-for-jwt-security')
 
 @app.route('/')
 def serve_index():
@@ -725,7 +734,7 @@ def add_legal_notice():
                 filename_prefix = f"notice_{int(time.time())}_"
                 saved_filename = filename_prefix + original_filename
                 filepath = os.path.join(app.config['UPLOAD_FOLDER'], saved_filename)
-                file.save(filepath)
+                save_uploaded_file(file, saved_filename, filepath)
 
         conn = get_db_connection()
         import psycopg2.extras
@@ -754,11 +763,10 @@ def delete_legal_notice(notice_id):
         notice = cursor.fetchone()
         if notice and notice['document_filename']:
             filepath = os.path.join(app.config['UPLOAD_FOLDER'], notice['document_filename'])
-            if os.path.exists(filepath):
-                try:
-                    os.remove(filepath)
-                except Exception:
-                    pass
+            try:
+                delete_stored_file(notice['document_filename'], filepath)
+            except Exception:
+                pass
 
         cursor.execute("DELETE FROM legal_notices WHERE notice_id = %s;", (notice_id,))
         conn.commit()
@@ -770,6 +778,14 @@ def delete_legal_notice(notice_id):
 
 @app.route('/uploads/<path:filename>')
 def serve_upload_file(filename):
+    if is_cloud_storage_enabled():
+        data, content_type = fetch_cloud_file(filename)
+        if data is not None:
+            return Response(
+                data,
+                mimetype=content_type,
+                headers={"Content-Disposition": f'inline; filename="{os.path.basename(filename)}"'}
+            )
     return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
 
 # NEW: Our POST route to add a client
@@ -1037,12 +1053,9 @@ def upload_case_file(case_id):
         unique_filename = f"{int(time.time())}_{filename}"
         
         case_upload_dir = os.path.join(app.config['UPLOAD_FOLDER'], str(case_id))
-        os.makedirs(case_upload_dir, exist_ok=True)
-        
         file_path = os.path.join(case_upload_dir, unique_filename)
-        file.save(file_path)
-        
         relative_path = f"{case_id}/{unique_filename}"
+        save_uploaded_file(file, relative_path, file_path)
         file_type = get_file_type(filename)
         
         try:
@@ -1069,8 +1082,10 @@ def upload_case_file(case_id):
                 }
             }), 201
         except Exception as e:
-            if os.path.exists(file_path):
-                os.remove(file_path)
+            try:
+                delete_stored_file(relative_path, file_path)
+            except Exception:
+                pass
             return jsonify({"error": str(e)}), 500
 
 @app.route('/api/cases/<int:case_id>/files', methods=['GET'])
@@ -1136,6 +1151,14 @@ def serve_case_file(file_id):
             return jsonify({"error": "File not found"}), 404
             
         relative_path, original_filename = record
+        if is_cloud_storage_enabled():
+            data, content_type = fetch_cloud_file(relative_path)
+            if data is not None:
+                return Response(
+                    data,
+                    mimetype=content_type,
+                    headers={"Content-Disposition": f'inline; filename="{original_filename}"'}
+                )
         folder_id, saved_filename = relative_path.split('/', 1)
         directory = os.path.join(app.config['UPLOAD_FOLDER'], folder_id)
         
@@ -2456,4 +2479,6 @@ def start_automated_reminder_daemon():
 start_automated_reminder_daemon()
 
 if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    port = int(os.environ.get('PORT', 5000))
+    debug = os.environ.get('FLASK_DEBUG', 'false').lower() == 'true'
+    app.run(debug=debug, host='0.0.0.0', port=port)

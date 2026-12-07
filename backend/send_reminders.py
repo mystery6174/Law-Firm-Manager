@@ -7,13 +7,16 @@ import json
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 
-DB_HOST = "127.0.0.1"
-DB_PORT = "5433"
-DB_NAME = "law_firm_db"
-DB_USER = "postgres"
-DB_PASS = "root123"
+DATABASE_URL = os.environ.get('DATABASE_URL')
+DB_HOST = os.environ.get('DB_HOST', "127.0.0.1")
+DB_PORT = os.environ.get('DB_PORT', "5433")
+DB_NAME = os.environ.get('DB_NAME', "law_firm_db")
+DB_USER = os.environ.get('DB_USER', "postgres")
+DB_PASS = os.environ.get('DB_PASS', "root123")
 
 def get_db_connection():
+    if DATABASE_URL:
+        return psycopg2.connect(DATABASE_URL)
     return psycopg2.connect(
         host=DB_HOST,
         port=DB_PORT,

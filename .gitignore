@@ -8,3 +8,4 @@ node_modules/
 mobile/node_modules/
 backend/reminders_sent.log
 backend/uploads/
+backend/email_config.json

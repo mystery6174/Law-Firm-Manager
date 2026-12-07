@@ -1,5 +1,10 @@
 const app = angular.module('lawFirmApp', []);
 
+app.config(['$httpProvider', function ($httpProvider) {
+    // Allows seamless API calls through ngrok free tier tunnels without interstitial HTML warnings
+    $httpProvider.defaults.headers.common['ngrok-skip-browser-warning'] = 'true';
+}]);
+
 app.controller('MainController', function ($scope, $http, $sce, $timeout) {
     $scope.serverStatus = "Checking...";
     $scope.newClient = {};
@@ -69,7 +74,9 @@ app.controller('MainController', function ($scope, $http, $sce, $timeout) {
     $scope.eCourtsLoading = false;
 
     function formatApiUrl(url) {
-        if (!url || !url.trim()) return 'http://192.168.1.37:5000';
+        if (!url || !url.trim()) {
+            return window.location.origin || 'http://localhost:5000';
+        }
         let u = url.trim().replace(/\/+$/, '');
         if (!u.startsWith('http://') && !u.startsWith('https://')) {
             u = 'http://' + u;
@@ -77,7 +84,9 @@ app.controller('MainController', function ($scope, $http, $sce, $timeout) {
         try {
             const parts = u.split('/');
             const hostPort = parts[2] || '';
-            if (hostPort && !hostPort.includes(':')) {
+            // Only append port 5000 if it's a raw numeric IPv4 address without a port
+            const isRawIpv4 = /^(\d{1,3}\.){3}\d{1,3}$/.test(hostPort);
+            if (isRawIpv4 && !hostPort.includes(':')) {
                 parts[2] = hostPort + ':5000';
                 u = parts.join('/');
             }
@@ -85,16 +94,35 @@ app.controller('MainController', function ($scope, $http, $sce, $timeout) {
         return u;
     }
 
+    // Optional: set your deployed Render/Koyeb backend URL here so GitHub Pages connects automatically
+    const DEFAULT_CLOUD_API_URL = '';
+
     function getApiBaseUrl() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const apiParam = urlParams.get('api');
+        if (apiParam && apiParam.trim()) {
+            const formattedParam = formatApiUrl(apiParam);
+            localStorage.setItem('apiBaseUrl', formattedParam);
+            return formattedParam;
+        }
+
         const storedUrl = localStorage.getItem('apiBaseUrl');
-        if (storedUrl && storedUrl.trim() && !storedUrl.includes('10.106.')) {
+        if (storedUrl && storedUrl.trim() && !storedUrl.includes('10.106.') && !storedUrl.includes('192.168.1.37')) {
             return formatApiUrl(storedUrl);
         }
+
         const origin = window.location.origin || '';
-        if (origin && origin !== 'null' && !origin.startsWith('file://') && !origin.startsWith('capacitor://')) {
+        const isHostedWeb = origin && origin !== 'null' && (origin.startsWith('http://') || origin.startsWith('https://'));
+        const isLocalHost = origin.includes('localhost') || origin.includes('127.0.0.1');
+
+        if (DEFAULT_CLOUD_API_URL && !isLocalHost) {
+            return formatApiUrl(DEFAULT_CLOUD_API_URL);
+        }
+
+        if (isHostedWeb) {
             return origin;
         }
-        return 'http://192.168.1.37:5000';
+        return 'http://localhost:5000';
     }
 
     $scope.apiBaseUrl = getApiBaseUrl();
@@ -121,7 +149,13 @@ app.controller('MainController', function ($scope, $http, $sce, $timeout) {
                 $scope.serverStatus = response.data.message || "Server online.";
             })
             .catch(function (error) {
-                const fallbacks = ['http://192.168.1.37:5000', 'http://localhost:5000', 'http://127.0.0.1:5000', 'http://10.0.2.2:5000'];
+                const storedUrl = localStorage.getItem('apiBaseUrl');
+                if (storedUrl && storedUrl.trim()) {
+                    $scope.serverStatus = "Server offline.";
+                    return;
+                }
+                const currentOrigin = (window.location.origin && window.location.origin !== 'null' && !window.location.origin.startsWith('file')) ? window.location.origin : null;
+                const fallbacks = [currentOrigin, 'http://localhost:5000', 'http://127.0.0.1:5000'].filter(Boolean);
                 let tried = 0;
                 function tryNextFallback() {
                     if (tried >= fallbacks.length) {
@@ -1227,7 +1261,8 @@ app.controller('MainController', function ($scope, $http, $sce, $timeout) {
         fetch(BASE_URL + '/api/legal-notices', {
             method: 'POST',
             headers: {
-                'Authorization': 'Bearer ' + token
+                'Authorization': 'Bearer ' + token,
+                'ngrok-skip-browser-warning': 'true'
             },
             body: formData
         })
@@ -1809,7 +1844,10 @@ app.controller('MainController', function ($scope, $http, $sce, $timeout) {
         $http.get(BASE_URL + '/api/clients/' + client.client_id + '/portal-link')
             .then(function (response) {
                 const token = response.data.portal_token;
-                const link = window.location.origin + window.location.pathname + '?portal_token=' + token;
+                let link = window.location.origin + window.location.pathname + '?portal_token=' + token;
+                if (BASE_URL && BASE_URL !== window.location.origin) {
+                    link += '&api=' + encodeURIComponent(BASE_URL);
+                }
                 navigator.clipboard.writeText(link).then(function () {
                     alert("Client Portal link copied to clipboard!\n\nLink: " + link + "\n\nYou can send this link directly to the client.");
                 }, function (err) {

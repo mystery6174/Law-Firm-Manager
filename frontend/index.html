@@ -4,6 +4,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="LexManager">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
@@ -2432,7 +2435,7 @@
                     </span>
                 </div>
                 <div style="display: flex; gap: 8px; width: 100%;">
-                    <input type="text" ng-model="tempApiUrl" placeholder="http://192.168.1.37:5000" style="flex: 1; font-size: 11px; padding: 6px 10px; height: 36px; min-height: 36px; font-family: monospace; width: 100%;">
+                    <input type="text" ng-model="tempApiUrl" placeholder="https://your-app.onrender.com" style="flex: 1; font-size: 11px; padding: 6px 10px; height: 36px; min-height: 36px; font-family: monospace; width: 100%;">
                     <button type="button" class="btn-secondary" style="padding: 6px 14px; font-size: 11px; min-height: 36px; height: 36px; white-space: nowrap;" ng-click="updateApiBaseUrl(tempApiUrl)">
                         Connect
                     </button>
@@ -4413,10 +4416,14 @@
             </div>
 
             <div class="modal-footer"
-                style="flex: 0 0 auto; display: flex; justify-content: flex-end; gap: 12px; margin-top: 15px;">
+                style="flex: 0 0 auto; display: flex; justify-content: flex-end; gap: 12px; margin-top: 15px; flex-wrap: wrap;">
+                <a ng-href="{{ getFileUrl(previewFileObj) }}" target="_blank" rel="noopener"
+                    class="btn-secondary" style="padding: 8px 16px; font-size: 12px;">
+                    <i class="fa-solid fa-up-right-from-square"></i> Open Fullscreen / New Tab
+                </a>
                 <a ng-href="{{ getFileUrl(previewFileObj) }}" download="{{ previewFileObj.file_name }}"
                     class="btn-secondary" style="padding: 8px 16px; font-size: 12px;">
-                    <i class="fa-solid fa-download"></i> Save to Computer
+                    <i class="fa-solid fa-download"></i> Save to Device
                 </a>
                 <button class="btn-primary" style="padding: 8px 16px; font-size: 12px;" ng-click="closePreview()">Close
                     Viewer</button>
